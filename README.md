@@ -45,7 +45,7 @@ In your `build.gradle`:
 
 ```groovy
 plugins {
-    id 'io.github.krushnatkhawale.blogify' version '0.2.0'
+    id 'io.github.krushnatkhawale.blogify' version '0.3.2'
 }
 
 blogify {
@@ -205,7 +205,7 @@ Blogify natively supports multi-module Java Gradle builds (e.g. `adapter`, `meta
 ```groovy
 // In root build.gradle:
 plugins {
-    id 'io.github.krushnatkhawale.blogify' version '0.3.1' apply false
+    id 'io.github.krushnatkhawale.blogify' version '0.3.2' apply false
 }
 
 subprojects {
@@ -241,12 +241,12 @@ Each submodule automatically checks for dedicated content:
 ### Versioned Slugs & GitHub Pages Safety
 Each submodule generates and deploys to an immutable versioned directory:
 ```
-<siteUrl>/<site-title-slug>/<version>/
-# Example: https://krushnatkhawale.github.io/spring-batch-example/spring-batch-integration-adapter/0.1.0/
+<siteUrl>/<submoduleName>/<site-title-slug>/<version>/
+# Example: https://krushnatkhawale.github.io/spring-batch-example/adapter/spring-batch-integration-adapter/0.1.0/
 ```
-- **Non-Destructive Publishing**: When running `:submodule:publishBlog`, Blogify fetches the existing `gh-pages` branch and overlays only that submodule's `<slug>/<version>/` folder without clobbering sibling submodules or previous versions.
+- **Non-Destructive Publishing**: When running `:submodule:publishBlog`, Blogify fetches the existing `gh-pages` branch and overlays only that submodule's `<submoduleName>/<slug>/<version>/` folder without clobbering sibling submodules or previous versions.
 - **Unified `blogs.json`**: Portfolio feed entries across all submodules and versions are safely merged at the root of `gh-pages`.
-- **Zero `home: true` Friction**: Single-article submodules automatically compile directly to `<slug>/<version>/index.html`, routing back to `blogHome` via top navbar brand and breadcrumbs.
+- **Zero `home: true` Friction**: Single-article submodules automatically compile directly to `<submoduleName>/<slug>/<version>/index.html`, routing back to `blogHome` via top navbar brand and breadcrumbs.
 
 ---
 

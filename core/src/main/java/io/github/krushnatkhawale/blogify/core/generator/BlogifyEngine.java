@@ -76,8 +76,17 @@ public class BlogifyEngine {
     }
 
     public List<Path> generate(List<File> sourceDirs, File outputDir, String siteTitle, boolean generateIndex, String formatStr, String theme, boolean includeDrafts, String blogHome, String siteUrl, String googleAnalyticsId, boolean enableVisitorCounter, String counterNamespace, String version) throws IOException {
+        return generate(sourceDirs, outputDir, siteTitle, generateIndex, formatStr, theme, includeDrafts,
+                blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, version, "");
+    }
+
+    public List<Path> generate(List<File> sourceDirs, File outputDir, String siteTitle, boolean generateIndex,
+                               String formatStr, String theme, boolean includeDrafts, String blogHome,
+                               String siteUrl, String googleAnalyticsId, boolean enableVisitorCounter,
+                               String counterNamespace, String version, String pathPrefix) throws IOException {
         BlogFormat format = BlogFormat.fromString(formatStr);
         String selectedTheme = (theme != null && !theme.isBlank()) ? theme : "primer";
+        String normalizedPathPrefix = pathPrefix == null ? "" : pathPrefix.replaceAll("^/+|/+$", "");
         List<BlogPostModel> allPosts = new ArrayList<>();
 
         for (File dir : sourceDirs) {
@@ -137,7 +146,8 @@ public class BlogifyEngine {
         this.lastResolvedVersion = resolvedVersion;
         this.lastResolvedSlug = slug;
 
-        File versionedDir = !resolvedVersion.isBlank() ? new File(outputDir, slug + "/" + resolvedVersion) : new File(outputDir, slug);
+        String routeSlug = normalizedPathPrefix.isBlank() ? slug : normalizedPathPrefix + "/" + slug;
+        File versionedDir = !resolvedVersion.isBlank() ? new File(outputDir, routeSlug + "/" + resolvedVersion) : new File(outputDir, routeSlug);
         versionedDir.mkdirs();
 
         List<Path> writtenFiles = new ArrayList<>();
@@ -159,13 +169,13 @@ public class BlogifyEngine {
                 writtenFiles.addAll(jekyllGenerator.generate(outputDir, resolvedTitle, allPosts, includeDrafts));
 
                 // Generate versioned static HTML into versionedDir (<slug>/<version>)
-                writtenFiles.addAll(htmlGenerator.generate(versionedDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, slug, resolvedVersion));
+                writtenFiles.addAll(htmlGenerator.generate(versionedDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, routeSlug, resolvedVersion));
 
                 // Always generate an HTML preview folder inside outputDir/preview for zero-setup local visualization
                 File previewDir = new File(outputDir, "preview");
-                htmlGenerator.generate(previewDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, slug, resolvedVersion);
-                File previewVersionedDir = new File(previewDir, slug + "/" + resolvedVersion);
-                htmlGenerator.generate(previewVersionedDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, slug, resolvedVersion);
+                htmlGenerator.generate(previewDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, routeSlug, resolvedVersion);
+                File previewVersionedDir = new File(previewDir, routeSlug + "/" + resolvedVersion);
+                htmlGenerator.generate(previewVersionedDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, routeSlug, resolvedVersion);
                 for (File dir : sourceDirs) {
                     if (dir != null && dir.exists()) {
                         copyStaticAssets(dir.toPath(), previewVersionedDir.toPath());
@@ -192,8 +202,8 @@ public class BlogifyEngine {
             }
             case HTML -> {
                 // Generate standalone static HTML at root and versionedDir
-                writtenFiles.addAll(htmlGenerator.generate(outputDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, slug, resolvedVersion));
-                writtenFiles.addAll(htmlGenerator.generate(versionedDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, slug, resolvedVersion));
+                writtenFiles.addAll(htmlGenerator.generate(outputDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, routeSlug, resolvedVersion));
+                writtenFiles.addAll(htmlGenerator.generate(versionedDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, routeSlug, resolvedVersion));
                 this.lastGeneratedPortfolioJson = htmlGenerator.getLastGeneratedPortfolioJson();
             }
             case MARKDOWN -> {
@@ -220,7 +230,7 @@ public class BlogifyEngine {
                 }
 
                 File previewDir = new File(outputDir, "preview");
-                htmlGenerator.generate(previewDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, slug, resolvedVersion);
+                htmlGenerator.generate(previewDir, resolvedTitle, allPosts, selectedTheme, includeDrafts, blogHome, siteUrl, googleAnalyticsId, enableVisitorCounter, counterNamespace, routeSlug, resolvedVersion);
                 this.lastGeneratedPortfolioJson = htmlGenerator.getLastGeneratedPortfolioJson();
             }
         }

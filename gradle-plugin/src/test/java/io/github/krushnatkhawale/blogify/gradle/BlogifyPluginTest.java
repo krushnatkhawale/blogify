@@ -3,6 +3,11 @@ package io.github.krushnatkhawale.blogify.gradle;
 import org.gradle.api.Project;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -10,9 +15,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BlogifyPluginTest {
 
+    @TempDir
+    Path projectDir;
+
     @Test
-    void pluginRegistersExtensionAndTask() {
-        Project project = ProjectBuilder.builder().build();
+    void pluginRegistersExtensionAndTask() throws IOException {
+        Project project = ProjectBuilder.builder().withProjectDir(projectDir.toFile()).build();
         project.getPlugins().apply("java");
         project.getPlugins().apply("io.github.krushnatkhawale.blogify");
 
@@ -32,5 +40,9 @@ class BlogifyPluginTest {
         assertEquals("gh-pages", extension.getPublishBranch().get());
         assertEquals("origin", extension.getPublishRemote().get());
         assertEquals(false, extension.getIncludeDrafts().get());
+
+        String skill = Files.readString(project.getRootProject().file("skills/blogify/SKILL.md").toPath());
+        assertTrue(skill.contains("confirms both:"));
+        assertTrue(skill.contains("review the rendered blog against the confirmed intention and title"));
     }
 }

@@ -1807,7 +1807,8 @@ public class HtmlGenerator {
         sb.append("[\n");
         for (int i = 0; i < posts.size(); i++) {
             BlogPostModel p = posts.get(i);
-            String cardId = (!p.getSlug().isBlank() && !"index".equalsIgnoreCase(p.getSlug())) ? p.getSlug() : ((slug != null && !slug.isBlank()) ? slug : p.getSlug());
+            String fallbackSlug = (slug != null && !slug.isBlank()) ? slug.substring(slug.lastIndexOf('/') + 1) : p.getSlug();
+            String cardId = (!p.getSlug().isBlank() && !"index".equalsIgnoreCase(p.getSlug())) ? p.getSlug() : fallbackSlug;
             sb.append("  {\n");
             sb.append("    \"id\": ").append(escapeJsonString(cardId)).append(",\n");
             sb.append("    \"title\": ").append(escapeJsonString(p.getTitle())).append(",\n");

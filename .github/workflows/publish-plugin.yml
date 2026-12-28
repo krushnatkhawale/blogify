@@ -32,13 +32,45 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Resolve release version
+        id: release
+        env:
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+        run: |
+          version="$VERSION_INPUT"
+          if [ -z "$version" ]; then
+            version="$(sed -n 's/^version=//p' gradle.properties | head -n 1)"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "Invalid release version: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check Gradle Plugin Portal
+        id: portal
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "https://plugins.gradle.org/plugin/io.github.krushnatkhawale.blogify/${RELEASE_VERSION}")"
+          case "$status" in
+            200) echo "published=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unexpected Gradle Plugin Portal response: HTTP $status" >&2; exit 1 ;;
+          esac
+
+      - name: Run tests
+        run: ./gradlew check --no-daemon
+
       - name: Publish Plugin
+        if: steps.portal.outputs.published != 'true'
         env:
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
-        run: |
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            ./gradlew :gradle-plugin:publishPlugins -Pversion="${{ github.event.inputs.version }}" --no-daemon
-          else
-            ./gradlew :gradle-plugin:publishPlugins --no-daemon
-          fi
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: ./gradlew :gradle-plugin:publishPlugins -Pversion="$RELEASE_VERSION" --no-daemon
+
+      - name: Skip already published version
+        if: steps.portal.outputs.published == 'true'
+        run: echo "Gradle Plugin Portal already has this version; skipping duplicate publication."

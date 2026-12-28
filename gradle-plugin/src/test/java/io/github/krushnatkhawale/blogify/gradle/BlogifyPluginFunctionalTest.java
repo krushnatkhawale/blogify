@@ -257,11 +257,26 @@ class BlogifyPluginFunctionalTest {
                 .withArguments(":adapter:generateBlog", ":springai-batch-metadata-client:generateBlog", "--stacktrace")
                 .build();
 
-        Path adapterOut = multiProjectDir.resolve("adapter/build/blog/spring-batch-integration-adapter/1.0.0/index.html");
-        Path clientOut = multiProjectDir.resolve("springai-batch-metadata-client/build/blog/springai-batch-metadata-client/1.0.0/index.html");
+        Path adapterOut = multiProjectDir.resolve("adapter/build/blog/adapter/spring-batch-integration-adapter/1.0.0/index.html");
+        Path clientOut = multiProjectDir.resolve("springai-batch-metadata-client/build/blog/springai-batch-metadata-client/springai-batch-metadata-client/1.0.0/index.html");
 
         assertTrue(Files.exists(adapterOut), "Adapter versioned output should exist: " + adapterOut);
         assertTrue(Files.exists(clientOut), "Client versioned output should exist: " + clientOut);
+        assertTrue(Files.readString(multiProjectDir.resolve("adapter/build/blog/blogs.json"))
+                        .contains("/adapter/spring-batch-integration-adapter/1.0.0/"),
+                "Adapter portfolio URL should include the submodule path");
+        assertTrue(Files.readString(multiProjectDir.resolve("springai-batch-metadata-client/build/blog/blogs.json"))
+                        .contains("/springai-batch-metadata-client/springai-batch-metadata-client/1.0.0/"),
+                "Client portfolio URL should include the submodule path");
+
+        BuildResult previewResult = GradleRunner.create()
+                .withProjectDir(multiProjectDir.toFile())
+                .withPluginClasspath()
+                .withArguments(":adapter:previewBlog", "--no-wait", "--port", "9192")
+                .build();
+        assertTrue(previewResult.getOutput().contains(
+                        "http://localhost:9192/adapter/spring-batch-integration-adapter/1.0.0/"),
+                "Preview URL should include the submodule path");
 
         String adapterHtml = Files.readString(adapterOut);
         assertTrue(adapterHtml.contains("Adapter Architecture Guide"));

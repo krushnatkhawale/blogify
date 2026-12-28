@@ -143,6 +143,14 @@ public abstract class PreviewBlogTask extends DefaultTask {
                 File[] subchildren = child.listFiles(File::isDirectory);
                 if (subchildren != null) {
                     for (File subchild : subchildren) {
+                        File[] versionDirs = subchild.listFiles(File::isDirectory);
+                        if (versionDirs != null) {
+                            for (File versionDir : versionDirs) {
+                                if (new File(versionDir, "index.html").exists()) {
+                                    return name + "/" + subchild.getName() + "/" + versionDir.getName() + "/";
+                                }
+                            }
+                        }
                         if (new File(subchild, "index.html").exists()) {
                             return name + "/" + subchild.getName() + "/";
                         }

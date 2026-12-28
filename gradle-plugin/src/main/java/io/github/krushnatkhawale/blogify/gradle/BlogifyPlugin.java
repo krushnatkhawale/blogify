@@ -1,5 +1,6 @@
 package io.github.krushnatkhawale.blogify.gradle;
 
+import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.plugins.JavaPlugin;
@@ -9,9 +10,9 @@ import org.gradle.external.javadoc.StandardJavadocDocletOptions;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 
 public class BlogifyPlugin implements Plugin<Project> {
 
@@ -156,42 +157,19 @@ public class BlogifyPlugin implements Plugin<Project> {
     }
 
     private void ensureSkillFile(Project rootProject) {
-        try {
-            File skillDir = rootProject.file("skills/blogify");
-            File skillFile = new File(skillDir, "SKILL.md");
-            if (!skillFile.exists()) {
-                skillDir.mkdirs();
-                String skillTemplate = """
-                        ---
-                        name: blogify
-                        description: Author story-first engineering blogs with architecture diagrams, micro-snippets, and version snapshots.
-                        ---
+        File skillFile = rootProject.file("skills/blogify/SKILL.md");
+        if (skillFile.exists()) {
+            return;
+        }
 
-                        # Blogify Technical Blog Authoring Skill
-
-                        When authoring articles for Blogify, always create a leaf bundle at:
-                        `blogs/<topic-slug>/index.md`
-
-                        ## Title Rules
-                        - **Length**: Must be short: strictly 6 to 8 words.
-                        - **Convey the Problem**: Must directly state or highlight the concrete engineering problem / failure mode being solved (e.g., "Preventing Duplicate Charges Under High Network Latency", "Handling Out-of-Memory Errors in Spring Batch", "Eliminating Connection Pool Exhaustion Under Spike Load").
-                        - **Avoid Fluff**: Never use generic or vague titles like "How We Built X", "Introduction to Y", or lengthy academic descriptions.
-
-                        ## Story-First Structure
-                        1. **Problem**: Clear pain point or failure mode before this solution.
-                        2. **Insight**: The non-obvious architecture pattern or design choice solving it.
-                        3. **Diagram**: Mermaid sequence or flowchart visualizing component interactions.
-                        4. **Micro-Snippets**: Focused 5-15 line code snippets illustrating the core trick.
-                        5. **Takeaways**: 2-4 actionable lessons for system designers.
-                        6. **Version Metadata**: Explicit git commit snapshot and release version to prevent documentation drift.
-
-                        ## Workflow Rules: Generate vs Publish
-                        - **Generate Only**: When asked to generate blogs or write content, ONLY run `./gradlew generateBlog` (or `./gradlew :<module>:generateBlog`).
-                        - **Do NOT Publish Automatically**: NEVER run `./gradlew publishBlog` unless the user explicitly requests to publish or deploy to GitHub Pages. The user must review the generated blog first.
-                        """;
-                Files.writeString(skillFile.toPath(), skillTemplate, StandardCharsets.UTF_8);
+        try (InputStream skillResource = getClass().getResourceAsStream("/blogify/SKILL.md")) {
+            if (skillResource == null) {
+                throw new GradleException("Bundled Blogify skill resource is missing: /blogify/SKILL.md");
             }
-        } catch (Exception ignored) {
+            Files.createDirectories(skillFile.toPath().getParent());
+            Files.copy(skillResource, skillFile.toPath());
+        } catch (IOException e) {
+            throw new GradleException("Failed to create Blogify skill file at " + skillFile.getAbsolutePath(), e);
         }
     }
 

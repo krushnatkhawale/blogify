@@ -177,6 +177,7 @@ public abstract class GenerateBlogTask extends DefaultTask {
         }
 
         String version = getProject().getVersion() != null ? getProject().getVersion().toString() : "";
+        String pathPrefix = getProject() == getProject().getRootProject() ? "" : getProject().getName();
 
         BlogifyEngine engine = new BlogifyEngine();
         List<Path> generated = engine.generate(
@@ -192,7 +193,8 @@ public abstract class GenerateBlogTask extends DefaultTask {
                 gaId,
                 enableCounter,
                 counterNamespace,
-                version
+                version,
+                pathPrefix
         );
 
         getLogger().lifecycle("[Blogify] Generated {} blog artifact(s) into {}", generated.size(), out.getAbsolutePath());
@@ -210,7 +212,8 @@ public abstract class GenerateBlogTask extends DefaultTask {
             getLogger().lifecycle("======================================================================");
             String slug = engine.getLastResolvedSlug();
             String ver = engine.getLastResolvedVersion();
-            String subpath = !slug.isBlank() ? (!ver.isBlank() ? slug + "/" + ver + "/" : slug + "/") : "";
+            String routeSlug = pathPrefix.isBlank() ? slug : pathPrefix + "/" + slug;
+            String subpath = !slug.isBlank() ? (!ver.isBlank() ? routeSlug + "/" + ver + "/" : routeSlug + "/") : "";
             if (!subpath.isBlank()) {
                 getLogger().lifecycle("  💻 Localhost URL:      http://localhost:8080/{}", subpath);
                 if (siteUrl != null && !siteUrl.isBlank()) {
