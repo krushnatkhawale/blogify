@@ -52,11 +52,21 @@ jobs:
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
-          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' \
             "https://plugins.gradle.org/plugin/io.github.krushnatkhawale.blogify/${RELEASE_VERSION}")"
           case "$status" in
             200) echo "published=true" >> "$GITHUB_OUTPUT" ;;
             404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            400)
+              if grep -Fq '<title>Gradle - Plugin Not Found</title>' "$response_file"; then
+                echo "published=false" >> "$GITHUB_OUTPUT"
+              else
+                echo "Unexpected Gradle Plugin Portal response: HTTP $status" >&2
+                exit 1
+              fi
+              ;;
             *) echo "Unexpected Gradle Plugin Portal response: HTTP $status" >&2; exit 1 ;;
           esac
 

@@ -337,52 +337,49 @@ Configure your credentials using **either** method:
 
 ---
 
-### 2. Local Terminal Publishing Procedure
+### 2. Release Procedure
+
+The recommended release path is tag-driven: pushing a version tag runs the publishing workflow.
 
 #### Step 1: Bump the Version
-In [`gradle.properties`](gradle.properties), update the version number (e.g., `version=0.2.0`):
+In [`gradle.properties`](gradle.properties), update the version number (e.g., `version=0.3.3`):
 ```properties
 group=io.github.krushnatkhawale.blogify
-version=0.2.0
+version=0.3.3
 ```
 > [!NOTE]
 > The Gradle Plugin Portal requires strictly increasing version numbers and rejects overwriting existing releases.
 
-#### Step 2: Validate Builds & Tests
-Ensure all unit and functional tests pass:
+#### Step 2: Validate and Commit
+Run the full checks, then commit and push the version change to `main`:
 ```bash
 ./gradlew check
+git add gradle.properties .github/workflows/publish-plugin.yml README.md
+git commit -m "chore: prepare v0.3.3 release"
+git push origin main
 ```
 
-#### Step 3: Publish to the Portal
-Run the publication task:
-```bash
-./gradlew :gradle-plugin:publishPlugins
-```
-This builds `:core` and `:gradle-plugin`, signs the artifacts if signing keys are configured, and uploads the plugin marker and JARs to `plugins.gradle.org`. Within minutes, the new version becomes live for the JVM community.
-
-#### Step 4: Tag & Push Git Release
-Create and push an annotated Git release tag:
+#### Step 3: Create and Push the Release Tag
+Create and push the matching annotated tag:
 ```bash
 ./gradlew createReleaseTag -Ppush
 ```
-Or manually using Git:
-```bash
-git tag -a v0.2.0 -m "Release v0.2.0"
-git push origin v0.2.0
-```
+The tag push runs `.github/workflows/publish-plugin.yml`, which tests and publishes the version to the Gradle Plugin Portal. Confirm the workflow succeeds before announcing the release.
 
 ---
 
-### 3. Automated Publishing via GitHub Actions
+### 3. Manual Publishing (Optional)
 
-A continuous delivery workflow is configured in [`.github/workflows/publish-plugin.yml`](.github/workflows/publish-plugin.yml):
+If you intentionally want to publish without using the tag-triggered workflow, run:
+```bash
+./gradlew :gradle-plugin:publishPlugins -Pversion=0.3.3
+```
+Do this only after updating and committing the version. Pushing the matching tag afterward is safe: the workflow checks the Portal and skips an already-published version.
 
-1. Add your credentials as GitHub Repository Secrets (**Settings** ➔ **Secrets and variables** ➔ **Actions**):
+The automated workflow requires these GitHub repository secrets (**Settings** ➔ **Secrets and variables** ➔ **Actions**):
    * `GRADLE_PUBLISH_KEY`
    * `GRADLE_PUBLISH_SECRET`
-2. **Pushing a release tag** (`git push origin v0.2.0`) automatically kicks off the workflow, runs tests, and publishes the plugin.
-3. You can also trigger a publication manually on-demand from GitHub's **Actions** tab (`workflow_dispatch`).
+You can also trigger the publication workflow manually from GitHub's **Actions** tab.
 
 ---
 
