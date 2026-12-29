@@ -212,7 +212,7 @@ public abstract class GenerateBlogTask extends DefaultTask {
             getLogger().lifecycle("======================================================================");
             String slug = engine.getLastResolvedSlug();
             String ver = engine.getLastResolvedVersion();
-            String routeSlug = pathPrefix.isBlank() ? slug : pathPrefix + "/" + slug;
+            String routeSlug = BlogifyEngine.resolveRouteSlug(pathPrefix, slug);
             String subpath = !slug.isBlank() ? (!ver.isBlank() ? routeSlug + "/" + ver + "/" : routeSlug + "/") : "";
             if (!subpath.isBlank()) {
                 getLogger().lifecycle("  💻 Localhost URL:      http://localhost:8080/{}", subpath);

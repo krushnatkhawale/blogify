@@ -31,14 +31,14 @@ dependencies {
 }
 
 gradlePlugin {
-    website = 'https://github.com/krushnatkhawale/blogify'
+    website = 'https://krushnatkhawale.github.io/blogify/'
     vcsUrl = 'https://github.com/krushnatkhawale/blogify.git'
     plugins {
         blogify {
             id = 'io.github.krushnatkhawale.blogify'
             displayName = 'Blogify Gradle Plugin'
-            description = 'Automates engineering blogging for Java and JVM developers: compiles source code, Javadoc, and Markdown bundles into modern static blogs with on-demand GitHub Pages deployment'
-            tags.set(['blog', 'documentation', 'markdown', 'github-pages', 'static-site', 'java', 'automation'])
+            description = 'A Gradle plugin for Java and JVM projects to build and publish engineering blogs straight from their repository. Integrates source code, Javadoc, and Markdown into static web pages with automated GitHub Pages deployment.'
+            tags.set(['blog-generation-automation', 'documentation', 'markdown', 'github-pages', 'static-site', 'java', 'gradle'])
             implementationClass = 'io.github.krushnatkhawale.blogify.gradle.BlogifyPlugin'
         }
     }

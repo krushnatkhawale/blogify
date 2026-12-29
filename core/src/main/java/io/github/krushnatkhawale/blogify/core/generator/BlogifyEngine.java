@@ -146,7 +146,7 @@ public class BlogifyEngine {
         this.lastResolvedVersion = resolvedVersion;
         this.lastResolvedSlug = slug;
 
-        String routeSlug = normalizedPathPrefix.isBlank() ? slug : normalizedPathPrefix + "/" + slug;
+        String routeSlug = resolveRouteSlug(normalizedPathPrefix, slug);
         File versionedDir = !resolvedVersion.isBlank() ? new File(outputDir, routeSlug + "/" + resolvedVersion) : new File(outputDir, routeSlug);
         versionedDir.mkdirs();
 
@@ -236,6 +236,18 @@ public class BlogifyEngine {
         }
 
         return writtenFiles;
+    }
+
+    public static String resolveRouteSlug(String pathPrefix, String slug) {
+        String normalizedPrefix = pathPrefix == null ? "" : pathPrefix.replaceAll("^/+|/+$", "");
+        String normalizedSlug = slug == null ? "" : slug.replaceAll("^/+|/+$", "");
+        if (normalizedPrefix.isBlank()) {
+            return normalizedSlug;
+        }
+        if (normalizedSlug.isBlank() || normalizedPrefix.equals(normalizedSlug)) {
+            return normalizedPrefix;
+        }
+        return normalizedPrefix + "/" + normalizedSlug;
     }
 
     public static String slugify(String text) {

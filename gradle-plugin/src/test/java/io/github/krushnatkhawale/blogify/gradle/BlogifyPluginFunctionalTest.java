@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BlogifyPluginFunctionalTest {
@@ -258,7 +259,7 @@ class BlogifyPluginFunctionalTest {
                 .build();
 
         Path adapterOut = multiProjectDir.resolve("adapter/build/blog/adapter/spring-batch-integration-adapter/1.0.0/index.html");
-        Path clientOut = multiProjectDir.resolve("springai-batch-metadata-client/build/blog/springai-batch-metadata-client/springai-batch-metadata-client/1.0.0/index.html");
+        Path clientOut = multiProjectDir.resolve("springai-batch-metadata-client/build/blog/springai-batch-metadata-client/1.0.0/index.html");
 
         assertTrue(Files.exists(adapterOut), "Adapter versioned output should exist: " + adapterOut);
         assertTrue(Files.exists(clientOut), "Client versioned output should exist: " + clientOut);
@@ -266,7 +267,7 @@ class BlogifyPluginFunctionalTest {
                         .contains("/adapter/spring-batch-integration-adapter/1.0.0/"),
                 "Adapter portfolio URL should include the submodule path");
         assertTrue(Files.readString(multiProjectDir.resolve("springai-batch-metadata-client/build/blog/blogs.json"))
-                        .contains("/springai-batch-metadata-client/springai-batch-metadata-client/1.0.0/"),
+                        .contains("/springai-batch-metadata-client/1.0.0/"),
                 "Client portfolio URL should include the submodule path");
 
         BuildResult previewResult = GradleRunner.create()
@@ -283,5 +284,52 @@ class BlogifyPluginFunctionalTest {
 
         String clientHtml = Files.readString(clientOut);
         assertTrue(clientHtml.contains("Client Architecture Guide"));
+    }
+
+    @Test
+    void testMultiModuleRouteDoesNotRepeatModuleSlug() throws IOException {
+        Path multiProjectDir = testProjectDir.resolve("duplicate-route-app");
+        Files.createDirectories(multiProjectDir);
+        Files.writeString(multiProjectDir.resolve("settings.gradle"),
+                "rootProject.name = 'duplicate-route-app'\ninclude 'adapter'");
+        Files.createDirectories(multiProjectDir.resolve("adapter"));
+
+        String buildScript = """
+                plugins {
+                    id 'io.github.krushnatkhawale.blogify' apply false
+                }
+
+                subprojects {
+                    apply plugin: 'java'
+                    apply plugin: 'io.github.krushnatkhawale.blogify'
+                    version = '0.1.0'
+                }
+                """;
+        Files.writeString(multiProjectDir.resolve("build.gradle"), buildScript);
+
+        Path blogDir = multiProjectDir.resolve("blogs/adapter");
+        Files.createDirectories(blogDir);
+        Files.writeString(blogDir.resolve("index.md"), """
+                ---
+                title: "Adapter Guide"
+                ---
+                Adapter guide content.
+                """);
+
+        BuildResult result = GradleRunner.create()
+                .withProjectDir(multiProjectDir.toFile())
+                .withPluginClasspath()
+                .withArguments(":adapter:generateBlog", "--stacktrace")
+                .build();
+
+        Path adapterOut = multiProjectDir.resolve("adapter/build/blog/adapter/0.1.0/index.html");
+        Path duplicateOut = multiProjectDir.resolve("adapter/build/blog/adapter/adapter/0.1.0/index.html");
+        assertTrue(Files.exists(adapterOut), "Adapter site should use one adapter path segment");
+        assertFalse(Files.exists(duplicateOut), "Adapter site should not repeat the adapter path segment");
+        assertTrue(Files.readString(multiProjectDir.resolve("adapter/build/blog/blogs.json"))
+                        .contains("/adapter/0.1.0/"),
+                "Portfolio URL should not repeat the adapter path segment");
+        assertTrue(result.getOutput().contains("http://localhost:8080/adapter/0.1.0/"),
+                "Logged preview URL should not repeat the adapter path segment");
     }
 }
