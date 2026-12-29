@@ -354,7 +354,7 @@ version=0.3.3
 Run the full checks, then commit and push the version change to `main`:
 ```bash
 ./gradlew check
-git add gradle.properties .github/workflows/publish-plugin.yml README.md
+git add gradle.properties gradle-plugin/build.gradle .github/workflows/publish-plugin.yml README.md
 git commit -m "chore: prepare v0.3.3 release"
 git push origin main
 ```
