@@ -42,7 +42,7 @@ class BlogifyPluginTest {
         assertEquals(false, extension.getIncludeDrafts().get());
 
         String skill = Files.readString(project.getRootProject().file("skills/blogify/SKILL.md").toPath());
-        assertTrue(skill.contains("confirms both:"));
-        assertTrue(skill.contains("review the rendered blog against the confirmed intention and title"));
+        assertTrue(skill.contains("Confirm intent and audience before drafting"));
+        assertTrue(skill.contains("explicitly asks you to proceed without questions"));
     }
 }

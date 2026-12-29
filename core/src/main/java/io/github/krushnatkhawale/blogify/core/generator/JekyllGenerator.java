@@ -98,7 +98,7 @@ public class JekyllGenerator {
             String year = date.substring(0, 4);
             String month = date.substring(5, 7);
             String day = date.substring(8, 10);
-            String permalink = "/" + year + "/" + month + "/" + day + "/" + post.getSlug() + ".html";
+            String permalink = "/" + year + "/" + month + "/" + day + "/" + post.getSlug() + "/";
 
             sb.append("### [").append(post.getTitle()).append("](").append(permalink).append(")");
             if (post.isRetired()) {
@@ -151,6 +151,10 @@ public class JekyllGenerator {
         sb.append("layout: post\n");
         sb.append("title: \"").append(escapeYaml(post.getTitle())).append("\"\n");
         sb.append("slug: \"").append(escapeYaml(post.getSlug())).append("\"\n");
+        sb.append("permalink: /").append(date.substring(0, 4)).append("/")
+                .append(date.substring(5, 7)).append("/")
+                .append(date.substring(8, 10)).append("/")
+                .append(escapeYaml(post.getSlug())).append("/\n");
         sb.append("date: ").append(date).append("\n");
         if (!post.getAuthor().isBlank()) {
             sb.append("author: \"").append(escapeYaml(post.getAuthor())).append("\"\n");

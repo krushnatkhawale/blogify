@@ -5,10 +5,13 @@ import org.gradle.testkit.runner.GradleRunner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -103,6 +106,82 @@ class BlogifyPluginFunctionalTest {
 
         assertTrue(previewResult.getOutput().contains("Blogify Local Preview Server"));
         assertTrue(previewResult.getOutput().contains("http://localhost:9191/"));
+    }
+
+    @Test
+    void testPreviewDefaultsToFirstBlogAndCanSelectNumberedBlog() throws IOException {
+        Path selectionProjectDir = testProjectDir.resolve("preview-selection-app");
+        Files.createDirectories(selectionProjectDir);
+        Files.writeString(selectionProjectDir.resolve("settings.gradle"),
+                "rootProject.name = 'preview-selection-app'");
+        Files.writeString(selectionProjectDir.resolve("build.gradle"), """
+                plugins {
+                    id 'java'
+                    id 'io.github.krushnatkhawale.blogify'
+                }
+
+                version = '1.0.0'
+                blogify {
+                    siteTitle = 'Preview Selection Blog'
+                }
+                """);
+
+        Path alphaBlog = selectionProjectDir.resolve("blogs/alpha");
+        Path betaBlog = selectionProjectDir.resolve("blogs/beta");
+        Files.createDirectories(alphaBlog);
+        Files.createDirectories(betaBlog);
+        Files.writeString(alphaBlog.resolve("index.md"), """
+                ---
+                title: "Alpha Guide"
+                slug: "alpha-guide"
+                ---
+                Alpha guide content.
+                """);
+        Files.writeString(betaBlog.resolve("index.md"), """
+                ---
+                title: "Beta Guide"
+                slug: "beta-guide"
+                ---
+                Beta guide content.
+                """);
+
+        BuildResult defaultPreview = GradleRunner.create()
+                .withProjectDir(selectionProjectDir.toFile())
+                .withPluginClasspath()
+                .withArguments("previewBlog", "--no-wait", "--port", "9193")
+                .build();
+        assertTrue(defaultPreview.getOutput().contains("Selected Blog:      Alpha Guide"));
+        assertTrue(defaultPreview.getOutput().contains("Blogify Plugin Version: development"));
+        assertTrue(defaultPreview.getOutput().contains(
+                "http://localhost:9193/preview-selection-blog/1.0.0/alpha-guide/"),
+                defaultPreview.getOutput());
+
+        BuildResult promptPreview = GradleRunner.create()
+                .withProjectDir(selectionProjectDir.toFile())
+                .withPluginClasspath()
+                .withArguments("previewBlog", "--select-blog", "--no-wait", "--port", "9194")
+                .buildAndFail();
+        assertTrue(promptPreview.getOutput().contains("1. Alpha Guide"));
+        assertTrue(promptPreview.getOutput().contains("2. Beta Guide"));
+        assertTrue(promptPreview.getOutput().contains("No selection received from the console."));
+
+        BuildResult promptPublish = GradleRunner.create()
+                .withProjectDir(selectionProjectDir.toFile())
+                .withPluginClasspath()
+                .withArguments("publishBlog", "--select-blog")
+                .buildAndFail();
+        assertTrue(promptPublish.getOutput().contains("Select a blog to publish:"));
+        assertTrue(promptPublish.getOutput().contains("1. Alpha Guide"));
+        assertTrue(promptPublish.getOutput().contains("2. Beta Guide"));
+        assertTrue(promptPublish.getOutput().contains("No selection received from the console."));
+
+        StringBuilder promptOutput = new StringBuilder();
+        int selectedIndex = PreviewBlogTask.readSelection(
+                java.util.List.of("Alpha Guide", "Beta Guide"),
+                new ByteArrayInputStream("2\n".getBytes(StandardCharsets.UTF_8)),
+                message -> promptOutput.append(message).append('\n'));
+        assertEquals(1, selectedIndex);
+        assertTrue(promptOutput.toString().contains("Enter a number [1]"));
     }
 
     @Test

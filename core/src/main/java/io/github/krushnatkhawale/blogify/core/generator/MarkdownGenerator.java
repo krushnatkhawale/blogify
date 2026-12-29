@@ -83,7 +83,7 @@ public class MarkdownGenerator {
                 sb.append("> ").append(post.getSupersededMessage()).append("\n");
             }
             if (!post.getSupersededBy().isBlank()) {
-                sb.append("> [Read updated guide: ").append(post.getSupersededBy()).append("](").append(post.getSupersededBy()).append(".html)\n");
+                sb.append("> [Read updated guide: ").append(post.getSupersededBy()).append("](").append(post.getSupersededBy()).append("/)\n");
             }
             sb.append("\n");
         }

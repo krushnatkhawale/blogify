@@ -17,7 +17,7 @@ A zero-runtime, compile-time Gradle plugin and core Java engine that generates s
   - Seamless Light/Dark mode toggle with `localStorage` persistence.
 - **Blog Lifecycle & Retirement**: Mark older architectures with `status: "retired"` / `"deprecated"`, displaying warning callouts, catalog separation, and `supersededBy` links.
 - **AI Discoverability**: Automatically generates `/llms.txt`, `/llms-full.txt`, permissive AI `robots.txt` (`GPTBot`, `ClaudeBot`, `PerplexityBot`), and Schema.org `TechArticle` JSON-LD data.
-- **LLM Authoring Skill**: Out-of-the-box authoring skill at `skills/blogify/SKILL.md` for agents and LLMs.
+- **LLM Authoring Skill**: The high-quality authoring guide at `skills/blogify/SKILL-2.md` is bundled as `skills/blogify/SKILL.md` and copied into consumer projects when the plugin is applied.
 - **Zero-Dependency Local Preview**: Embedded HTTP server (`./gradlew previewBlog`) with zero external SSG build dependencies.
 
 ---
@@ -27,7 +27,7 @@ A zero-runtime, compile-time Gradle plugin and core Java engine that generates s
 ```
 blogify/
 ├── blogs/                 # Dedicated root articles (leaf bundle: blogs/<slug>/index.md)
-├── skills/blogify/        # LLM authoring skill (SKILL.md)
+├── skills/blogify/        # LLM authoring skill source (SKILL-2.md)
 ├── core/                  # Standalone Java generator (Markdown, HTML, Jekyll, AST parsers)
 ├── gradle-plugin/         # Gradle plugin wrapper (io.github.krushnatkhawale.blogify)
 ├── sample/                # Consumer module demonstrating zero runtime compile overhead
@@ -45,7 +45,7 @@ In your `build.gradle`:
 
 ```groovy
 plugins {
-    id 'io.github.krushnatkhawale.blogify' version '0.3.2'
+    id 'io.github.krushnatkhawale.blogify' version '0.3.4'
 }
 
 blogify {
@@ -191,8 +191,18 @@ All Blogify tasks are strictly **on-demand**. They are **never** attached to sta
 | Task | Command | Description |
 |---|---|---|
 | **Generate** | `./gradlew generateBlog` | Compiles markdown & Javadoc into static blog files in `build/blog/` |
-| **Preview** | `./gradlew previewBlog` | Boots local embedded HTTP server at `http://localhost:8080/` |
-| **Publish** | `./gradlew publishBlog` | Builds and pushes directly to `gh-pages` branch on GitHub |
+| **Preview** | `./gradlew previewBlog` | Shows the Blogify plugin version and previews the first generated blog |
+| **Publish** | `./gradlew publishBlog [--select-blog]` | Builds and pushes the generated site to the configured GitHub Pages branch |
+
+By default, `previewBlog` selects the first entry in the generated blog list. To choose another entry interactively, run `./gradlew previewBlog --select-blog`, enter its number, and use the printed URL; press Enter again to stop the server.
+
+By default, `publishBlog` publishes the complete generated site. Add `--select-blog` to choose one article from a numbered list; only that article and its required assets/catalog entry are published, while existing remote content is preserved.
+
+Article links use extensionless routes such as `/reliable-imports/`; the generated `index.html` is served from that directory.
+
+`publishBlog` publishes the complete generated site by default. To publish only one article, run `./gradlew publishBlog --select-blog` and choose its number. This overlays the selected article and its required assets, merges only its entry into the deployed `blogs.json`, and preserves other published files. If the deployment has no landing page yet, Blogify creates one that links to the selected article.
+
+The preview banner reports the Blogify plugin version embedded in its JAR. When running from an IDE or source/classes directory, it reports `development`.
 
 Running `./gradlew build` or pushing code to CI will **only** compile and test your project; it will **never** trigger any blogging tasks.
 
@@ -246,6 +256,8 @@ Each submodule generates and deploys to an immutable versioned directory:
 ```
 - **Non-Destructive Publishing**: When running `:submodule:publishBlog`, Blogify fetches the existing `gh-pages` branch and overlays only that submodule's `<submoduleName>/<slug>/<version>/` folder without clobbering sibling submodules or previous versions.
 - **Unified `blogs.json`**: Portfolio feed entries across all submodules and versions are safely merged at the root of `gh-pages`.
+- **Extensionless Article Routes**: Article URLs end in `/` and resolve to each post's `index.html`; legacy `.html` files remain available for existing links.
+- **Selective Publishing**: `publishBlog --select-blog` interactively publishes one article and merges its feed entry without replacing other published content.
 - **Zero `home: true` Friction**: Single-article submodules automatically compile directly to `<submoduleName>/<slug>/<version>/index.html`, routing back to `blogHome` via top navbar brand and breadcrumbs.
 
 ---
@@ -280,6 +292,9 @@ Every time you run `./gradlew publishBlog`, GitHub Pages immediately deploys the
 ```bash
 # Preview what would be published without actually pushing:
 ./gradlew publishBlog --simulate
+
+# Publish only one selected article while preserving deployed content:
+./gradlew publishBlog --select-blog
 
 # Include draft articles in the published version:
 ./gradlew publishBlog --include-drafts
@@ -342,10 +357,10 @@ Configure your credentials using **either** method:
 The recommended release path is tag-driven: pushing a version tag runs the publishing workflow.
 
 #### Step 1: Bump the Version
-In [`gradle.properties`](gradle.properties), update the version number (e.g., `version=0.3.3`):
+In [`gradle.properties`](gradle.properties), update the version number (e.g., `version=0.3.4`):
 ```properties
 group=io.github.krushnatkhawale.blogify
-version=0.3.3
+version=0.3.4
 ```
 > [!NOTE]
 > The Gradle Plugin Portal requires strictly increasing version numbers and rejects overwriting existing releases.
@@ -355,7 +370,7 @@ Run the full checks, then commit and push the version change to `main`:
 ```bash
 ./gradlew check
 git add gradle.properties gradle-plugin/build.gradle .github/workflows/publish-plugin.yml README.md
-git commit -m "chore: prepare v0.3.3 release"
+git commit -m "chore: prepare v0.3.4 release"
 git push origin main
 ```
 

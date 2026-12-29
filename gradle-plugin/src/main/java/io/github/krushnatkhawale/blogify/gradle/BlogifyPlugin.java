@@ -93,7 +93,7 @@ public class BlogifyPlugin implements Plugin<Project> {
 
         project.getTasks().register(PREVIEW_TASK_NAME, PreviewBlogTask.class, task -> {
             task.setGroup("documentation");
-            task.setDescription("Starts an embedded local HTTP server to preview the generated blog in a browser.");
+            task.setDescription("Previews the first generated blog or interactively selects one to preview.");
             task.dependsOn(generateTaskProvider);
             task.getOutputDir().set(extension.getOutputDir());
             task.getPort().set(extension.getPreviewPort());
@@ -102,7 +102,7 @@ public class BlogifyPlugin implements Plugin<Project> {
 
         project.getTasks().register(PUBLISH_TASK_NAME, PublishBlogTask.class, task -> {
             task.setGroup("publishing");
-            task.setDescription("Publishes the compiled static blog directly to GitHub Pages (gh-pages branch) on demand.");
+            task.setDescription("Publishes the compiled static blog to GitHub Pages; --select-blog publishes one article without replacing existing content.");
             task.dependsOn(generateTaskProvider);
             task.getOutputDir().set(extension.getOutputDir());
             task.getPublishBranch().set(extension.getPublishBranch());

@@ -104,11 +104,12 @@ public class HtmlGenerator {
             Files.writeString(indexFile, indexHtml, StandardCharsets.UTF_8);
             writtenFiles.add(indexFile);
 
-            // If homePost has a slug other than "index", also write <slug>.html
+            // Keep the legacy file route and add an extensionless directory route.
             if (!homePost.getSlug().isBlank() && !"index".equalsIgnoreCase(homePost.getSlug())) {
                 Path slugFile = outPath.resolve(homePost.getSlug() + ".html");
                 Files.writeString(slugFile, indexHtml, StandardCharsets.UTF_8);
                 writtenFiles.add(slugFile);
+                writeExtensionlessPost(outPath, homePost, indexHtml, writtenFiles);
             }
 
             // 4. articles.html for catalog of all posts
@@ -119,13 +120,14 @@ public class HtmlGenerator {
                 writtenFiles.add(articlesFile);
             }
 
-            // 5. <slug>.html for remaining posts
+            // 5. Write legacy and extensionless routes for remaining posts.
             for (BlogPostModel post : publishablePosts) {
                 if (post != homePost) {
                     Path postFile = outPath.resolve(post.getSlug() + ".html");
                     String postHtml = buildPostHtml(title, post, theme, false, publishablePosts, hasMultipleArticles, blogHome, googleAnalyticsId, enableVisitorCounter, resolvedNamespace);
                     Files.writeString(postFile, postHtml, StandardCharsets.UTF_8);
                     writtenFiles.add(postFile);
+                    writeExtensionlessPost(outPath, post, postHtml, writtenFiles);
                 }
             }
         } else {
@@ -135,12 +137,13 @@ public class HtmlGenerator {
             Files.writeString(indexFile, indexHtml, StandardCharsets.UTF_8);
             writtenFiles.add(indexFile);
 
-            // 4. <slug>.html for each post
+            // 4. Write legacy and extensionless routes for each post.
             for (BlogPostModel post : publishablePosts) {
                 Path postFile = outPath.resolve(post.getSlug() + ".html");
                 String postHtml = buildPostHtml(title, post, theme, false, publishablePosts, false, blogHome, googleAnalyticsId, enableVisitorCounter, resolvedNamespace);
                 Files.writeString(postFile, postHtml, StandardCharsets.UTF_8);
                 writtenFiles.add(postFile);
+                writeExtensionlessPost(outPath, post, postHtml, writtenFiles);
             }
         }
 
@@ -169,6 +172,15 @@ public class HtmlGenerator {
         writtenFiles.add(blogsJsonFile);
 
         return writtenFiles;
+    }
+
+    private void writeExtensionlessPost(Path outputDir, BlogPostModel post, String html,
+                                        List<Path> writtenFiles) throws IOException {
+        Path page = outputDir.resolve(post.getSlug()).resolve("index.html");
+        Files.createDirectories(page.getParent());
+        String nestedHtml = html.replace("<head>\n", "<head>\n  <base href=\"../\">\n");
+        Files.writeString(page, nestedHtml, StandardCharsets.UTF_8);
+        writtenFiles.add(page);
     }
 
     private String buildIndexHtml(String siteTitle, List<BlogPostModel> posts, String defaultTheme) {
@@ -253,7 +265,7 @@ public class HtmlGenerator {
     }
 
     private void renderPostCard(StringBuilder sb, BlogPostModel post) {
-        String postHref = post.isHome() ? "index.html" : post.getSlug() + ".html";
+        String postHref = post.isHome() ? "index.html" : post.getSlug() + "/";
         sb.append("    <div class=\"post-card").append(post.isRetired() ? " post-card-retired" : "").append("\">\n");
         sb.append("      <div class=\"post-card-header\">\n");
         sb.append("        <h2 class=\"post-title\"><a href=\"").append(escapeHtml(postHref)).append("\">");
@@ -349,7 +361,7 @@ public class HtmlGenerator {
             sb.append("      <div class=\"callout-body\">\n");
             sb.append("        <p>This article documents a previous version of the architecture and is preserved for historical reference.</p>\n");
             if (!post.getSupersededBy().isBlank()) {
-                sb.append("        <p><strong>Current Version:</strong> <a href=\"").append(escapeHtml(post.getSupersededBy())).append(".html\">View updated guide →</a></p>\n");
+                sb.append("        <p><strong>Current Version:</strong> <a href=\"").append(escapeHtml(post.getSupersededBy())).append("/\">View updated guide →</a></p>\n");
             }
             if (!post.getSupersededMessage().isBlank()) {
                 sb.append("        <p><em>").append(escapeHtml(post.getSupersededMessage())).append("</em></p>\n");
@@ -494,7 +506,7 @@ public class HtmlGenerator {
     }
 
     private void renderMiniPostCard(StringBuilder sb, BlogPostModel post) {
-        String postHref = post.isHome() ? "index.html" : post.getSlug() + ".html";
+        String postHref = post.isHome() ? "index.html" : post.getSlug() + "/";
         sb.append("        <div class=\"mini-card").append(post.isRetired() ? " post-card-retired" : "").append("\">\n");
         sb.append("          <h3><a href=\"").append(escapeHtml(postHref)).append("\">").append(escapeHtml(post.getTitle())).append("</a></h3>\n");
         if (!post.getDescription().isBlank()) {
@@ -734,7 +746,7 @@ public class HtmlGenerator {
         sb.append("## Available Guides\n\n");
 
         for (BlogPostModel post : posts) {
-            String href = (homePost != null && (post == homePost || post.isHome())) ? "index.html" : post.getSlug() + ".html";
+            String href = (homePost != null && (post == homePost || post.isHome())) ? "index.html" : post.getSlug() + "/";
             sb.append("- [").append(post.getTitle()).append("](").append(href).append("): ");
             sb.append(post.getDescription().isBlank() ? post.getTitle() : post.getDescription());
             if (!post.getVersion().isBlank()) {
@@ -1869,7 +1881,7 @@ public class HtmlGenerator {
         if (post == homePost || post.isHome() || "index".equalsIgnoreCase(post.getSlug())) {
             return base + prefix + "/";
         } else {
-            return base + prefix + "/" + post.getSlug() + ".html";
+            return base + prefix + "/" + post.getSlug() + "/";
         }
     }
 

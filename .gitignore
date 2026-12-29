@@ -5,4 +5,7 @@ build/
 .idea/
 *.iml
 .DS_Store
-skills/
+skills/*
+!skills/blogify/
+skills/blogify/*
+!skills/blogify/SKILL-2.md

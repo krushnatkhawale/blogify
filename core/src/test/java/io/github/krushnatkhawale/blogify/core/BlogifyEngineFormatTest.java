@@ -84,6 +84,8 @@ class BlogifyEngineFormatTest {
         String postContent = Files.readString(postFile);
         assertTrue(postContent.contains("layout: post"));
         assertTrue(postContent.contains("title: \"Distributed Cache Architecture\""));
+        assertTrue(postContent.contains("permalink: /2026/11/21/distributed-cache-architecture/"));
+        assertTrue(Files.readString(indexFile).contains("/2026/11/21/distributed-cache-architecture/"));
 
         // Verify preview was also generated
         Path previewIndex = outDir.resolve("preview/index.html");
@@ -165,13 +167,17 @@ class BlogifyEngineFormatTest {
 
         Path indexFile = outDir.resolve("index.html");
         Path slugFile = outDir.resolve("blogify.html");
+        Path extensionlessHomeRoute = outDir.resolve("blogify/index.html");
         Path articlesFile = outDir.resolve("articles.html");
         Path otherFile = outDir.resolve("other-guide.html");
+        Path extensionlessOtherRoute = outDir.resolve("other-guide/index.html");
 
         assertTrue(Files.exists(indexFile), "index.html should exist");
         assertTrue(Files.exists(slugFile), "blogify.html should exist");
+        assertTrue(Files.exists(extensionlessHomeRoute), "home post should have an extensionless route");
         assertTrue(Files.exists(articlesFile), "articles.html should exist");
         assertTrue(Files.exists(otherFile), "other-guide.html should exist");
+        assertTrue(Files.exists(extensionlessOtherRoute), "other post should have an extensionless route");
 
         String indexHtml = Files.readString(indexFile);
         // index.html should contain the home article content directly
@@ -179,6 +185,7 @@ class BlogifyEngineFormatTest {
         assertTrue(indexHtml.contains("Documentation drift"), "index.html should contain problem callout");
         assertTrue(indexHtml.contains("Compile-time generation"), "index.html should contain insight callout");
         assertTrue(indexHtml.contains("More Architecture Guides"), "index.html should have more guides section");
+        assertTrue(indexHtml.contains("href=\"other-guide/\""), "article cards should use extensionless routes");
 
         String articlesHtml = Files.readString(articlesFile);
         assertTrue(articlesHtml.contains("Other Guide"), "articles.html should list other guide");
@@ -255,7 +262,8 @@ class BlogifyEngineFormatTest {
 
         assertTrue(blogsJson.contains("\"id\": \"other-guide\""));
         assertTrue(blogsJson.contains("\"category\": \"Architecture\""));
-        assertTrue(blogsJson.contains("\"link\": \"https://krushnatkhawale.github.io/blogify/other-guide.html\""));
+        assertTrue(blogsJson.contains("\"link\": \"https://krushnatkhawale.github.io/blogify/other-guide/\""));
+        assertFalse(blogsJson.contains(".html"), "article URLs should not end in .html");
     }
 
     @Test

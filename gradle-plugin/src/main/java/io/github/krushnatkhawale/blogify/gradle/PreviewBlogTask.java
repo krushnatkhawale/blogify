@@ -4,26 +4,31 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import org.gradle.api.DefaultTask;
+import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputDirectory;
 import org.gradle.api.tasks.Optional;
+import org.gradle.api.tasks.PathSensitive;
+import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.TaskAction;
 import org.gradle.api.tasks.options.Option;
+import org.gradle.work.DisableCachingByDefault;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.gradle.api.tasks.PathSensitive;
-import org.gradle.api.tasks.PathSensitivity;
-import org.gradle.work.DisableCachingByDefault;
 
 @DisableCachingByDefault(because = "Starts local interactive HTTP server")
 public abstract class PreviewBlogTask extends DefaultTask {
@@ -43,6 +48,10 @@ public abstract class PreviewBlogTask extends DefaultTask {
     @Optional
     public abstract Property<String> getSiteUrl();
 
+    @Input
+    @Optional
+    public abstract Property<Boolean> getSelectBlog();
+
     @Option(option = "port", description = "Port to bind local preview HTTP server.")
     public void setPortOption(String portStr) {
         try {
@@ -54,6 +63,11 @@ public abstract class PreviewBlogTask extends DefaultTask {
     @Option(option = "no-wait", description = "Start and stop immediately without waiting for user input.")
     public void setNoWaitOption(boolean noWait) {
         getKeepAlive().set(!noWait);
+    }
+
+    @Option(option = "select-blog", description = "Interactively choose a generated blog to preview.")
+    public void setSelectBlogOption(boolean selectBlog) {
+        getSelectBlog().set(selectBlog);
     }
 
     @TaskAction
@@ -69,6 +83,10 @@ public abstract class PreviewBlogTask extends DefaultTask {
             getLogger().warn("[Blogify] No index.html found in {} or {}. Ensure 'generateBlog' ran first.",
                     outDir.getAbsolutePath(), previewSubDir.getAbsolutePath());
         }
+
+        File blogsJson = new File(serveDir, "blogs.json");
+        List<BlogSelection.Entry> blogs = BlogSelection.readEntries(blogsJson);
+        BlogSelection.Entry selectedBlog = selectBlog(blogs, blogsJson);
 
         int requestedPort = getPort().getOrElse(8080);
         HttpServer server = null;
@@ -94,14 +112,22 @@ public abstract class PreviewBlogTask extends DefaultTask {
         server.start();
 
         String url = "http://localhost:" + activePort + "/";
-        String subpath = detectVersionedSubpath(serveDir);
-        String blogLocalUrl = subpath.isBlank() ? url : "http://localhost:" + activePort + "/" + subpath;
-        String deployedUrl = resolveDeployedBlogUrl(serveDir, subpath);
+        String subpath = BlogSelection.detectVersionedSubpath(serveDir);
+        String localRoute = selectedBlog == null ? subpath : resolveLocalRoute(selectedBlog, serveDir.toPath(), subpath);
+        String blogLocalUrl = localRoute.isBlank() ? url : url + localRoute;
+        String deployedUrl = selectedBlog == null
+                ? resolveDeployedBlogUrl(serveDir, subpath)
+                : selectedBlog.link();
 
         getLogger().lifecycle("");
         getLogger().lifecycle("======================================================================");
         getLogger().lifecycle("  ⚡ Blogify Local Preview Server");
-        if (!subpath.isBlank()) {
+        getLogger().lifecycle("  Blogify Plugin Version: {}", getPluginVersion());
+        if (selectedBlog != null) {
+            getLogger().lifecycle("  📝 Selected Blog:      {}", selectedBlog.title());
+            getLogger().lifecycle("  💻 Localhost Blog URL: {}", blogLocalUrl);
+            getLogger().lifecycle("  🏠 Localhost Root URL: {}", url);
+        } else if (!subpath.isBlank()) {
             getLogger().lifecycle("  💻 Localhost Blog URL: {}", blogLocalUrl);
             getLogger().lifecycle("  🏠 Localhost Root URL: {}", url);
         } else {
@@ -132,58 +158,54 @@ public abstract class PreviewBlogTask extends DefaultTask {
         }
     }
 
-    private String detectVersionedSubpath(File siteDir) {
-        File[] children = siteDir.listFiles(File::isDirectory);
-        if (children != null) {
-            for (File child : children) {
-                String name = child.getName();
-                if ("preview".equals(name) || name.startsWith(".")) {
+    private String getPluginVersion() {
+        String version = BlogifyPlugin.class.getPackage().getImplementationVersion();
+        return version == null || version.isBlank() ? "development" : version;
+    }
+
+    private BlogSelection.Entry selectBlog(List<BlogSelection.Entry> blogs, File blogsJson) throws IOException {
+        if (blogs.isEmpty()) {
+            if (getSelectBlog().getOrElse(false)) {
+                throw new GradleException("[Blogify] No generated blog entries found in " + blogsJson.getAbsolutePath());
+            }
+            getLogger().lifecycle("[Blogify] No blog entries found; previewing the generated site home page.");
+            return null;
+        }
+
+        return BlogSelection.select(
+                blogs,
+                getSelectBlog().getOrElse(false),
+                System.in,
+                message -> getLogger().lifecycle(message),
+                "preview");
+    }
+
+    static int readSelection(List<String> titles, InputStream input, Consumer<String> output) throws IOException {
+        return BlogSelection.readSelection(titles, input, output, "preview");
+    }
+
+    private String resolveLocalRoute(BlogSelection.Entry blog, Path siteDir, String subpath) {
+        String publicPath = URI.create(blog.link()).getPath();
+        if (publicPath != null && !publicPath.isBlank() && !publicPath.equals("/")) {
+            String[] segments = publicPath.replaceAll("^/+|/+$", "").split("/");
+            Path root = siteDir.toAbsolutePath().normalize();
+            for (int start = 0; start < segments.length; start++) {
+                String candidatePath = String.join("/", java.util.Arrays.copyOfRange(segments, start, segments.length));
+                Path candidate = root.resolve(candidatePath).normalize();
+                if (!candidate.startsWith(root)) {
                     continue;
                 }
-                File[] subchildren = child.listFiles(File::isDirectory);
-                if (subchildren != null) {
-                    for (File subchild : subchildren) {
-                        File[] versionDirs = subchild.listFiles(File::isDirectory);
-                        if (versionDirs != null) {
-                            for (File versionDir : versionDirs) {
-                                if (new File(versionDir, "index.html").exists()) {
-                                    return name + "/" + subchild.getName() + "/" + versionDir.getName() + "/";
-                                }
-                            }
-                        }
-                        if (new File(subchild, "index.html").exists()) {
-                            return name + "/" + subchild.getName() + "/";
-                        }
-                    }
+                if (Files.isRegularFile(candidate)) {
+                    return candidatePath;
                 }
-                if (new File(child, "index.html").exists()) {
-                    return name + "/";
+                if (Files.isDirectory(candidate) && Files.isRegularFile(candidate.resolve("index.html"))) {
+                    return candidatePath + "/";
                 }
             }
         }
 
-        File blogsJson = new File(siteDir, "blogs.json");
-        if (blogsJson.exists()) {
-            try {
-                String content = Files.readString(blogsJson.toPath(), StandardCharsets.UTF_8);
-                Pattern linkPattern = Pattern.compile("\"link\"\\s*:\\s*\"([^\"]+)\"");
-                Matcher m = linkPattern.matcher(content);
-                if (m.find()) {
-                    String link = m.group(1);
-                    try {
-                        java.net.URI uri = java.net.URI.create(link);
-                        String path = uri.getPath();
-                        if (path != null && !path.isBlank() && !path.equals("/")) {
-                            if (path.startsWith("/")) {
-                                path = path.substring(1);
-                            }
-                            return path.endsWith("/") ? path : path + "/";
-                        }
-                    } catch (Exception ignored) {
-                    }
-                }
-            } catch (Exception ignored) {
-            }
+        if (!subpath.isBlank() && Files.isRegularFile(siteDir.resolve(subpath).resolve("index.html"))) {
+            return subpath;
         }
         return "";
     }

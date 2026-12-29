@@ -1,5 +1,7 @@
 package io.github.krushnatkhawale.blogify.gradle;
 
+import groovy.json.JsonOutput;
+import groovy.json.JsonSlurper;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
@@ -20,9 +22,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -67,6 +71,10 @@ public abstract class PublishBlogTask extends DefaultTask {
     @Optional
     public abstract Property<Integer> getPreviewPort();
 
+    @Input
+    @Optional
+    public abstract Property<Boolean> getSelectBlog();
+
     @Option(option = "branch", description = "Target git branch for GitHub Pages publication (default: gh-pages)")
     public void setBranchOption(String branch) {
         getPublishBranch().set(branch);
@@ -87,6 +95,11 @@ public abstract class PublishBlogTask extends DefaultTask {
         getDryRun().set(simulate);
     }
 
+    @Option(option = "select-blog", description = "Interactively publish only one generated blog while preserving existing published content.")
+    public void setSelectBlogOption(boolean selectBlog) {
+        getSelectBlog().set(selectBlog);
+    }
+
     @TaskAction
     public void publish() throws IOException {
         File outDir = getOutputDir().getAsFile().get();
@@ -105,6 +118,23 @@ public abstract class PublishBlogTask extends DefaultTask {
         File noJekyll = new File(siteDir, ".nojekyll");
         if (!noJekyll.exists()) {
             Files.writeString(noJekyll.toPath(), "# GitHub Pages: bypass Jekyll\n", StandardCharsets.UTF_8);
+        }
+
+        String subpath = BlogSelection.detectVersionedSubpath(siteDir);
+        BlogSelection.Entry selectedBlog = null;
+        if (getSelectBlog().getOrElse(false)) {
+            List<BlogSelection.Entry> blogs = BlogSelection.readEntries(new File(siteDir, "blogs.json"));
+            if (blogs.isEmpty()) {
+                throw new GradleException("[Blogify] No generated blog entries found in "
+                        + new File(siteDir, "blogs.json").getAbsolutePath());
+            }
+            selectedBlog = BlogSelection.select(
+                    blogs,
+                    true,
+                    System.in,
+                    message -> getLogger().lifecycle(message),
+                    "publish");
+            validateBlogId(selectedBlog);
         }
 
         File rootProjectDir = getProject().getRootProject().getProjectDir();
@@ -128,10 +158,17 @@ public abstract class PublishBlogTask extends DefaultTask {
         }
 
         // 5. Detect versioned subpath, localhost URL, and deployed URL
-        String subpath = detectVersionedSubpath(siteDir);
         int previewPort = getPreviewPort().getOrElse(8080);
-        String localUrl = subpath.isBlank() ? "http://localhost:" + previewPort + "/" : "http://localhost:" + previewPort + "/" + subpath;
-        String deployedUrl = resolveDeployedBlogUrl(siteDir, remoteUrl, subpath);
+        String localRoute = subpath;
+        if (selectedBlog != null) {
+            localRoute += selectedBlog.id() + "/";
+        }
+        String localUrl = localRoute.isBlank()
+                ? "http://localhost:" + previewPort + "/"
+                : "http://localhost:" + previewPort + "/" + localRoute;
+        String deployedUrl = selectedBlog == null
+                ? resolveDeployedBlogUrl(siteDir, remoteUrl, subpath)
+                : selectedBlog.link();
 
         getLogger().lifecycle("");
         getLogger().lifecycle("======================================================================");
@@ -141,6 +178,10 @@ public abstract class PublishBlogTask extends DefaultTask {
         getLogger().lifecycle("  Target Branch:         {}", branch);
         getLogger().lifecycle("  Commit Note:           {}", message);
         getLogger().lifecycle("  Dry Run:               {}", isDryRun ? "YES (simulation only)" : "NO (will push)");
+        if (selectedBlog != null) {
+            getLogger().lifecycle("  Selected Blog:         {}", selectedBlog.title());
+            getLogger().lifecycle("  Publish Scope:         selected article only");
+        }
         getLogger().lifecycle("----------------------------------------------------------------------");
         if (!deployedUrl.isBlank()) {
             getLogger().lifecycle("  🌐 Deployed Blog URL:  {}", deployedUrl);
@@ -182,7 +223,10 @@ public abstract class PublishBlogTask extends DefaultTask {
             }
 
             // Non-destructively overlay files from siteDir into tempWorkDir
-            overlayPublishDirectory(siteDir, tempWorkDir);
+            overlayPublishDirectory(siteDir, tempWorkDir, selectedBlog, subpath);
+            if (selectedBlog != null) {
+                ensureSelectedLandingPage(tempWorkDir, subpath, selectedBlog);
+            }
 
             // Ensure .nojekyll is present at target root
             File targetNoJekyll = new File(tempWorkDir, ".nojekyll");
@@ -262,114 +306,191 @@ public abstract class PublishBlogTask extends DefaultTask {
         }
     }
 
-    private void overlayPublishDirectory(File srcDir, File destDir) {
-        if (!srcDir.exists()) {
+    private void overlayPublishDirectory(File srcDir, File destDir,
+                                         BlogSelection.Entry selectedBlog, String subpath) throws IOException {
+        Set<Path> selectedFiles = selectedBlog == null
+                ? Set.of()
+                : selectedPublicationFiles(srcDir, subpath, selectedBlog);
+
+        try (var stream = Files.walk(srcDir.toPath())) {
+            for (Path source : stream.filter(Files::isRegularFile).toList()) {
+                Path relativePath = srcDir.toPath().relativize(source);
+                if (selectedBlog != null && !selectedFiles.contains(relativePath)) {
+                    continue;
+                }
+
+                Path destination = destDir.toPath().resolve(relativePath);
+                if (relativePath.getFileName().toString().equals("blogs.json")) {
+                    mergeBlogsJson(source.toFile(), destination.toFile(),
+                            selectedBlog == null ? null : selectedBlog.id());
+                } else {
+                    Files.createDirectories(destination.getParent());
+                    Files.copy(source, destination, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
+    static Set<Path> selectedPublicationFiles(File siteDir, String subpath,
+                                              BlogSelection.Entry selectedBlog) throws IOException {
+        Path versionRoot = subpath.isBlank() ? Path.of("") : Path.of(subpath).normalize();
+        Path selectedDirectory = versionRoot.resolve(selectedBlog.id()).normalize();
+        if (selectedDirectory.isAbsolute() || selectedDirectory.startsWith("..")
+                || selectedBlog.id().isBlank()) {
+            throw new GradleException("[Blogify] Selected blog has an invalid id: " + selectedBlog.id());
+        }
+
+        Path selectedPage = selectedDirectory.resolve("index.html");
+        Path legacyPage = versionRoot.resolve(selectedBlog.id() + ".html");
+        Path versionRootPage = versionRoot.resolve("index.html");
+        boolean versionRootLink = isVersionRootLink(selectedBlog, subpathFrom(versionRoot));
+        Path pageToPublish;
+        if (Files.isRegularFile(siteDir.toPath().resolve(selectedPage))) {
+            pageToPublish = selectedPage;
+        } else if (versionRootLink && Files.isRegularFile(siteDir.toPath().resolve(versionRootPage))) {
+            pageToPublish = versionRootPage;
+        } else if (Files.isRegularFile(siteDir.toPath().resolve(legacyPage))) {
+            pageToPublish = legacyPage;
+        } else {
+            throw new GradleException("[Blogify] Generated page not found for selected blog '"
+                    + selectedBlog.title() + "' under " + siteDir.toPath().resolve(versionRoot));
+        }
+
+        Set<Path> files = new LinkedHashSet<>();
+        addIfRegularFile(files, siteDir.toPath(), Path.of(".nojekyll"));
+        addIfRegularFile(files, siteDir.toPath(), Path.of("blogs.json"));
+        addIfRegularFile(files, siteDir.toPath(), versionRoot.resolve("blogs.json"));
+        addIfRegularFile(files, siteDir.toPath(), versionRoot.resolve("style.css"));
+        if (versionRootLink) {
+            addIfRegularFile(files, siteDir.toPath(), versionRootPage);
+        }
+
+        if (pageToPublish.equals(selectedPage)) {
+            try (var stream = Files.walk(siteDir.toPath().resolve(selectedDirectory))) {
+                stream.filter(Files::isRegularFile)
+                        .map(siteDir.toPath()::relativize)
+                        .forEach(files::add);
+            }
+        } else {
+            addIfRegularFile(files, siteDir.toPath(), pageToPublish);
+        }
+
+        addReferencedImages(files, siteDir.toPath(), versionRoot, pageToPublish);
+        return files;
+    }
+
+    private static void addReferencedImages(Set<Path> files, Path siteRoot, Path versionRoot,
+                                            Path articlePath) throws IOException {
+        String html = Files.readString(siteRoot.resolve(articlePath), StandardCharsets.UTF_8);
+        Matcher imageMatcher = Pattern.compile("<img[^>]+src=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE)
+                .matcher(html);
+        while (imageMatcher.find()) {
+            String source = imageMatcher.group(1);
+            if (source.startsWith("/") || source.startsWith("//")
+                    || source.startsWith("data:") || source.contains("://")) {
+                continue;
+            }
+            Path imagePath;
+            try {
+                imagePath = versionRoot.resolve(source).normalize();
+            } catch (RuntimeException e) {
+                continue;
+            }
+            if (imagePath.startsWith(versionRoot) && Files.isRegularFile(siteRoot.resolve(imagePath))) {
+                files.add(imagePath);
+            }
+        }
+    }
+
+    private static void addIfRegularFile(Set<Path> files, Path root, Path relativePath) {
+        if (Files.isRegularFile(root.resolve(relativePath))) {
+            files.add(relativePath);
+        }
+    }
+
+    private void mergeBlogsJson(File source, File destination, String selectedId) throws IOException {
+        Map<String, Object> merged = new LinkedHashMap<>();
+        if (destination.isFile()) {
+            addBlogEntries(new JsonSlurper().parse(destination), merged, null);
+        }
+
+        Map<String, Object> incoming = new LinkedHashMap<>();
+        addBlogEntries(new JsonSlurper().parse(source), incoming, selectedId);
+        if (selectedId != null && !incoming.containsKey(selectedId)) {
+            throw new GradleException("[Blogify] Selected blog '" + selectedId
+                    + "' is missing from " + source.getAbsolutePath());
+        }
+        merged.putAll(incoming);
+
+        Files.createDirectories(destination.toPath().getParent());
+        Files.writeString(destination.toPath(),
+                JsonOutput.prettyPrint(JsonOutput.toJson(new ArrayList<>(merged.values()))) + "\n",
+                StandardCharsets.UTF_8);
+    }
+
+    private void addBlogEntries(Object parsed, Map<String, Object> destination, String selectedId) {
+        if (!(parsed instanceof List<?> records)) {
+            throw new GradleException("[Blogify] Expected a JSON array while merging blog catalog entries.");
+        }
+        for (Object record : records) {
+            if (!(record instanceof Map<?, ?> entry) || !(entry.get("id") instanceof String id)) {
+                throw new GradleException("[Blogify] Blog catalog entries must include a string id.");
+            }
+            if (selectedId == null || selectedId.equals(id)) {
+                destination.put(id, record);
+            }
+        }
+    }
+
+    private void ensureSelectedLandingPage(File siteRoot, String subpath,
+                                           BlogSelection.Entry selectedBlog) throws IOException {
+        Path index = siteRoot.toPath().resolve("index.html");
+        if (Files.exists(index)) {
             return;
         }
 
-        try (var stream = Files.walk(srcDir.toPath())) {
-            stream.filter(Files::isRegularFile)
-                  .filter(p -> !p.toString().contains("/.git/"))
-                  .forEach(p -> {
-                      try {
-                          Path relativePath = srcDir.toPath().relativize(p);
-                          Path destPath = destDir.toPath().resolve(relativePath);
+        String route = (subpath.isBlank() ? "" : subpath) + selectedBlog.id() + "/";
+        String html = """
+                <!doctype html>
+                <html lang="en">
+                <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s</title></head>
+                <body><main><h1>%s</h1><p><a href="%s">Read the published article</a></p></main></body>
+                </html>
+                """.formatted(escapeHtml(selectedBlog.title()), escapeHtml(selectedBlog.title()), escapeHtml(route));
+        Files.writeString(index, html, StandardCharsets.UTF_8);
+    }
 
-                          if ("blogs.json".equals(relativePath.toString()) && Files.exists(destPath)) {
-                              // Safely merge existing blogs.json with incoming entries
-                              mergeBlogsJson(p.toFile(), destPath.toFile());
-                          } else {
-                              Files.createDirectories(destPath.getParent());
-                              Files.copy(p, destPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                          }
-                      } catch (Exception e) {
-                          getLogger().warn("[Blogify] Warning: failed to copy {} to publication: {}", p, e.getMessage());
-                      }
-                  });
-        } catch (Exception e) {
-            getLogger().warn("[Blogify] Warning traversing site directory: {}", e.getMessage());
+    private void validateBlogId(BlogSelection.Entry blog) {
+        Path id = Path.of(blog.id());
+        if (blog.id().isBlank() || id.isAbsolute() || id.getNameCount() != 1
+                || blog.id().contains("\\") || id.toString().equals(".") || id.toString().equals("..")) {
+            throw new GradleException("[Blogify] Selected blog has an invalid id: " + blog.id());
         }
     }
 
-    private void mergeBlogsJson(File srcJson, File destJson) {
-        try {
-            String srcContent = Files.readString(srcJson.toPath(), StandardCharsets.UTF_8).trim();
-            String destContent = Files.readString(destJson.toPath(), StandardCharsets.UTF_8).trim();
-
-            List<String> destEntries = parseJsonArrayEntries(destContent);
-            List<String> srcEntries = parseJsonArrayEntries(srcContent);
-
-            Map<String, String> mergedMap = new LinkedHashMap<>();
-            for (String entry : destEntries) {
-                String id = extractJsonField(entry, "id");
-                if (!id.isBlank()) {
-                    mergedMap.put(id, entry);
-                } else {
-                    mergedMap.put(entry, entry);
-                }
-            }
-            for (String entry : srcEntries) {
-                String id = extractJsonField(entry, "id");
-                if (!id.isBlank()) {
-                    mergedMap.put(id, entry);
-                } else {
-                    mergedMap.put(entry, entry);
-                }
-            }
-
-            StringBuilder sb = new StringBuilder();
-            sb.append("[\n");
-            List<String> allEntries = new ArrayList<>(mergedMap.values());
-            for (int i = 0; i < allEntries.size(); i++) {
-                sb.append("  ").append(allEntries.get(i).replace("\n", "\n  "));
-                if (i < allEntries.size() - 1) {
-                    sb.append(",");
-                }
-                sb.append("\n");
-            }
-            sb.append("]\n");
-
-            Files.writeString(destJson.toPath(), sb.toString(), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            try {
-                Files.copy(srcJson.toPath(), destJson.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } catch (Exception ignored) {
-            }
+    private static boolean isVersionRootLink(BlogSelection.Entry blog, String subpath) {
+        String path = java.net.URI.create(blog.link()).getPath();
+        if (path == null) {
+            return false;
         }
+        String normalizedPath = path.replaceAll("/+$", "");
+        String normalizedSubpath = subpath.replaceAll("/+$", "");
+        return normalizedSubpath.isBlank()
+                ? normalizedPath.isBlank()
+                : normalizedPath.endsWith("/" + normalizedSubpath);
     }
 
-    private List<String> parseJsonArrayEntries(String json) {
-        List<String> list = new ArrayList<>();
-        if (json == null || json.isBlank() || !json.contains("{")) {
-            return list;
-        }
-        int depth = 0;
-        int start = -1;
-        for (int i = 0; i < json.length(); i++) {
-            char c = json.charAt(i);
-            if (c == '{') {
-                if (depth == 0) {
-                    start = i;
-                }
-                depth++;
-            } else if (c == '}') {
-                depth--;
-                if (depth == 0 && start != -1) {
-                    list.add(json.substring(start, i + 1).trim());
-                    start = -1;
-                }
-            }
-        }
-        return list;
+    private static String subpathFrom(Path versionRoot) {
+        String path = versionRoot.toString().replace('\\', '/');
+        return path.equals(".") ? "" : path;
     }
 
-    private String extractJsonField(String objJson, String fieldName) {
-        Pattern p = Pattern.compile("\"" + Pattern.quote(fieldName) + "\"\\s*:\\s*\"([^\"]*)\"");
-        Matcher m = p.matcher(objJson);
-        if (m.find()) {
-            return m.group(1);
-        }
-        return "";
+    private String escapeHtml(String value) {
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 
     private void verifyGitAvailable(File workingDir) {
@@ -453,62 +574,6 @@ public abstract class PublishBlogTask extends DefaultTask {
         } catch (IOException e) {
             throw new GradleException("Failed to execute git command", e);
         }
-    }
-
-    private String detectVersionedSubpath(File siteDir) {
-        File[] children = siteDir.listFiles(File::isDirectory);
-        if (children != null) {
-            for (File child : children) {
-                String name = child.getName();
-                if ("preview".equals(name) || name.startsWith(".")) {
-                    continue;
-                }
-                File[] subchildren = child.listFiles(File::isDirectory);
-                if (subchildren != null) {
-                    for (File subchild : subchildren) {
-                        File[] versionDirs = subchild.listFiles(File::isDirectory);
-                        if (versionDirs != null) {
-                            for (File versionDir : versionDirs) {
-                                if (new File(versionDir, "index.html").exists()) {
-                                    return name + "/" + subchild.getName() + "/" + versionDir.getName() + "/";
-                                }
-                            }
-                        }
-                        if (new File(subchild, "index.html").exists()) {
-                            return name + "/" + subchild.getName() + "/";
-                        }
-                    }
-                }
-                if (new File(child, "index.html").exists()) {
-                    return name + "/";
-                }
-            }
-        }
-
-        File blogsJson = new File(siteDir, "blogs.json");
-        if (blogsJson.exists()) {
-            try {
-                String content = Files.readString(blogsJson.toPath(), StandardCharsets.UTF_8);
-                Pattern linkPattern = Pattern.compile("\"link\"\\s*:\\s*\"([^\"]+)\"");
-                Matcher m = linkPattern.matcher(content);
-                if (m.find()) {
-                    String link = m.group(1);
-                    try {
-                        java.net.URI uri = java.net.URI.create(link);
-                        String path = uri.getPath();
-                        if (path != null && !path.isBlank() && !path.equals("/")) {
-                            if (path.startsWith("/")) {
-                                path = path.substring(1);
-                            }
-                            return path.endsWith("/") ? path : path + "/";
-                        }
-                    } catch (Exception ignored) {
-                    }
-                }
-            } catch (Exception ignored) {
-            }
-        }
-        return "";
     }
 
     private String resolveDeployedBlogUrl(File siteDir, String remoteUrl, String subpath) {
