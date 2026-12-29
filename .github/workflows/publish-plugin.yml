@@ -70,6 +70,9 @@ jobs:
             *) echo "Unexpected Gradle Plugin Portal response: HTTP $status" >&2; exit 1 ;;
           esac
 
+      - name: Install plugin for sample module
+        run: ./gradlew --configure-on-demand :core:publishToMavenLocal :gradle-plugin:publishToMavenLocal --no-daemon
+
       - name: Run tests
         run: ./gradlew check --no-daemon
 

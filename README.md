@@ -45,7 +45,7 @@ In your `build.gradle`:
 
 ```groovy
 plugins {
-    id 'io.github.krushnatkhawale.blogify' version '0.3.4'
+    id 'io.github.krushnatkhawale.blogify' version '0.3.5'
 }
 
 blogify {
@@ -357,10 +357,10 @@ Configure your credentials using **either** method:
 The recommended release path is tag-driven: pushing a version tag runs the publishing workflow.
 
 #### Step 1: Bump the Version
-In [`gradle.properties`](gradle.properties), update the version number (e.g., `version=0.3.4`):
+In [`gradle.properties`](gradle.properties), update the version number (e.g., `version=0.3.5`):
 ```properties
 group=io.github.krushnatkhawale.blogify
-version=0.3.4
+version=0.3.5
 ```
 > [!NOTE]
 > The Gradle Plugin Portal requires strictly increasing version numbers and rejects overwriting existing releases.
@@ -370,7 +370,7 @@ Run the full checks, then commit and push the version change to `main`:
 ```bash
 ./gradlew check
 git add gradle.properties gradle-plugin/build.gradle .github/workflows/publish-plugin.yml README.md
-git commit -m "chore: prepare v0.3.4 release"
+git commit -m "chore: prepare v0.3.5 release"
 git push origin main
 ```
 
