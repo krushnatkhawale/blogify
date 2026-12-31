@@ -1,6 +1,6 @@
 ---
 title: "Gradle plugin - To turn Java Project Work into Useful Blog Posts"
-slug: "java-project-blogging-time-cost-v2"
+slug: "gradle-plugin-to-turn-java-project-work-into-useful-blog-posts"
 author: "Krushnat Khawale"
 date: "2026-12-30"
 description: "See why project blogging feels like extra work for Java developers, what Blogify can automate, and where developer review must stay in the loop."
