@@ -1,0 +1,28 @@
+# Blogify
+
+> Curated technical articles and architecture specifications generated directly from codebase and documentation.
+
+## Available Guides
+
+- [Blogify: A Blog Generator for Java-Based Applications](index.html): How we eliminated runtime dependencies and documentation drift by compiling story-first technical blogs directly from code and markdown. (Version: 0.2.0)
+- [Turn Java Project Work into Useful Blog Posts with Less Busywork](java-project-blogging-time-cost-v2/): See why project blogging feels like extra work for Java developers, what Blogify can automate, and where developer review must stay in the loop.
+- [Designing an Idempotent Order Processing Pipeline](designing-idempotent-order-processing/): A deep dive into building fault-tolerant and idempotent order workflows in modern Java backend systems. (Version: v1.2.0)
+- [Resilient Payment Gateway Integration Patterns](resilient-payment-gateway-integration/): Techniques for integrating external payment APIs with circuit breakers and fallback handlers.
+
+## Architectural Takeaways
+
+### Blogify: A Blog Generator for Java-Based Applications
+- Co-locate architecture blogs with the codebase in version control to eliminate documentation drift.
+- Keep production lean: technical blogs should generate at compile time with zero runtime dependencies.
+- AI discoverability via llms.txt ensures that modern LLMs index concise, token-efficient architecture context.
+- Publishing should be frictionless: an on-demand task pushes directly to GitHub Pages without complex CI actions.
+
+### Turn Java Project Work into Useful Blog Posts with Less Busywork
+- The recurring burden includes recovering context and operating a publishing workflow, not only writing prose.
+- Blogify can generate, preview, and publish project blog content from a Gradle workflow.
+- Developers must still validate accuracy, examples, security, and the final rendered page.
+
+### Designing an Idempotent Order Processing Pipeline
+- Compute idempotency hashes from business state, never trusting client timestamps alone.
+- Transparently return the cached original 200 OK receipt upon duplicate retry requests.
+

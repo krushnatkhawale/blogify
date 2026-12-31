@@ -1,0 +1,61 @@
+[
+    {
+        "id": "blogify",
+        "title": "Blogify: A Blog Generator for Java-Based Applications",
+        "description": "How we eliminated runtime dependencies and documentation drift by compiling story-first technical blogs directly from code and markdown.",
+        "date": "2026-11-21",
+        "category": "Developer Tools",
+        "link": "https://krushnatkhawale.github.io/blogify/sample/blogify/0.3.5/",
+        "tags": [
+            "java",
+            "blog-automation",
+            "gradle",
+            "static-site",
+            "gh-pages",
+            "documentation",
+            "open-source"
+        ]
+    },
+    {
+        "id": "java-project-blogging-time-cost-v2",
+        "title": "Turn Java Project Work into Useful Blog Posts with Less Busywork",
+        "description": "See why project blogging feels like extra work for Java developers, what Blogify can automate, and where developer review must stay in the loop.",
+        "date": "2026-12-30",
+        "category": "Java Development",
+        "link": "https://krushnatkhawale.github.io/blogify/sample/blogify/0.3.5/java-project-blogging-time-cost-v2/",
+        "tags": [
+            "java",
+            "engineering-writing",
+            "developer-productivity",
+            "gradle",
+            "blogify"
+        ]
+    },
+    {
+        "id": "designing-idempotent-order-processing",
+        "title": "Designing an Idempotent Order Processing Pipeline",
+        "description": "A deep dive into building fault-tolerant and idempotent order workflows in modern Java backend systems.",
+        "date": "2026-11-21",
+        "category": "Architecture",
+        "link": "https://krushnatkhawale.github.io/blogify/sample/blogify/0.3.5/designing-idempotent-order-processing/",
+        "tags": [
+            "architecture",
+            "java",
+            "distributed-systems",
+            "backend"
+        ]
+    },
+    {
+        "id": "resilient-payment-gateway-integration",
+        "title": "Resilient Payment Gateway Integration Patterns",
+        "description": "Techniques for integrating external payment APIs with circuit breakers and fallback handlers.",
+        "date": "2026-11-21",
+        "category": "Fintech",
+        "link": "https://krushnatkhawale.github.io/blogify/sample/blogify/0.3.5/resilient-payment-gateway-integration/",
+        "tags": [
+            "fintech",
+            "resilience",
+            "patterns"
+        ]
+    }
+]
