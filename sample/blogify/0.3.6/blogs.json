@@ -1,0 +1,17 @@
+[
+    {
+        "id": "gradle-plugin-to-turn-java-project-work-into-useful-blog-posts",
+        "title": "Gradle plugin - To turn Java Project Work into Useful Blog Posts",
+        "description": "See why project blogging feels like extra work for Java developers, what Blogify can automate, and where developer review must stay in the loop.",
+        "date": "2026-12-30",
+        "category": "Java Development",
+        "link": "https://krushnatkhawale.github.io/blogify/sample/blogify/0.3.6/gradle-plugin-to-turn-java-project-work-into-useful-blog-posts/",
+        "tags": [
+            "java",
+            "engineering-writing",
+            "developer-productivity",
+            "gradle",
+            "blogify"
+        ]
+    }
+]
