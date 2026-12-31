@@ -45,7 +45,7 @@ In your `build.gradle`:
 
 ```groovy
 plugins {
-    id 'io.github.krushnatkhawale.blogify' version '0.3.5'
+    id 'io.github.krushnatkhawale.blogify' version '0.3.6'
 }
 
 blogify {
@@ -191,16 +191,14 @@ All Blogify tasks are strictly **on-demand**. They are **never** attached to sta
 | Task | Command | Description |
 |---|---|---|
 | **Generate** | `./gradlew generateBlog` | Compiles markdown & Javadoc into static blog files in `build/blog/` |
-| **Preview** | `./gradlew previewBlog` | Shows the Blogify plugin version and previews the first generated blog |
-| **Publish** | `./gradlew publishBlog [--select-blog]` | Builds and pushes the generated site to the configured GitHub Pages branch |
+| **Preview** | `./gradlew previewBlog` | Previews the only blog, or prompts to select one when multiple blogs exist |
+| **Publish** | `./gradlew publishBlog [--all-blogs]` | Publishes the only blog, or prompts to select one when multiple blogs exist |
 
-By default, `previewBlog` selects the first entry in the generated blog list. To choose another entry interactively, run `./gradlew previewBlog --select-blog`, enter its number, and use the printed URL; press Enter again to stop the server.
+When there is one generated blog, `previewBlog` previews it without prompting. When there are multiple, it shows a numbered list; enter a number (or press Enter for the first entry), then use the printed URL. The `--select-blog` flag remains accepted but is no longer needed.
 
-By default, `publishBlog` publishes the complete generated site. Add `--select-blog` to choose one article from a numbered list; only that article and its required assets/catalog entry are published, while existing remote content is preserved.
+When there is one generated blog, `publishBlog` publishes it without prompting. When there are multiple, it shows a numbered list and publishes the selected article and required assets while preserving other deployed content. Use `--all-blogs` to publish the complete generated site instead; this overlays all generated output without deleting unmatched files already on the remote. `--select-blog` remains accepted as a compatibility alias.
 
 Article links use extensionless routes such as `/reliable-imports/`; the generated `index.html` is served from that directory.
-
-`publishBlog` publishes the complete generated site by default. To publish only one article, run `./gradlew publishBlog --select-blog` and choose its number. This overlays the selected article and its required assets, merges only its entry into the deployed `blogs.json`, and preserves other published files. If the deployment has no landing page yet, Blogify creates one that links to the selected article.
 
 The preview banner reports the Blogify plugin version embedded in its JAR. When running from an IDE or source/classes directory, it reports `development`.
 
@@ -257,7 +255,7 @@ Each submodule generates and deploys to an immutable versioned directory:
 - **Non-Destructive Publishing**: When running `:submodule:publishBlog`, Blogify fetches the existing `gh-pages` branch and overlays only that submodule's `<submoduleName>/<slug>/<version>/` folder without clobbering sibling submodules or previous versions.
 - **Unified `blogs.json`**: Portfolio feed entries across all submodules and versions are safely merged at the root of `gh-pages`.
 - **Extensionless Article Routes**: Article URLs end in `/` and resolve to each post's `index.html`; legacy `.html` files remain available for existing links.
-- **Selective Publishing**: `publishBlog --select-blog` interactively publishes one article and merges its feed entry without replacing other published content.
+- **Selective Publishing**: `publishBlog` publishes the only article directly or prompts you to select one when multiple exist; `--all-blogs` publishes the complete generated site.
 - **Zero `home: true` Friction**: Single-article submodules automatically compile directly to `<submoduleName>/<slug>/<version>/index.html`, routing back to `blogHome` via top navbar brand and breadcrumbs.
 
 ---
@@ -293,8 +291,11 @@ Every time you run `./gradlew publishBlog`, GitHub Pages immediately deploys the
 # Preview what would be published without actually pushing:
 ./gradlew publishBlog --simulate
 
-# Publish only one selected article while preserving deployed content:
-./gradlew publishBlog --select-blog
+# Select one article when multiple exist (a single article is selected automatically):
+./gradlew publishBlog
+
+# Publish the complete generated site:
+./gradlew publishBlog --all-blogs
 
 # Include draft articles in the published version:
 ./gradlew publishBlog --include-drafts
@@ -357,10 +358,10 @@ Configure your credentials using **either** method:
 The recommended release path is tag-driven: pushing a version tag runs the publishing workflow.
 
 #### Step 1: Bump the Version
-In [`gradle.properties`](gradle.properties), update the version number (e.g., `version=0.3.5`):
+In [`gradle.properties`](gradle.properties), update the version number (e.g., `version=0.3.6`):
 ```properties
 group=io.github.krushnatkhawale.blogify
-version=0.3.5
+version=0.3.6
 ```
 > [!NOTE]
 > The Gradle Plugin Portal requires strictly increasing version numbers and rejects overwriting existing releases.
@@ -370,7 +371,7 @@ Run the full checks, then commit and push the version change to `main`:
 ```bash
 ./gradlew check
 git add gradle.properties gradle-plugin/build.gradle .github/workflows/publish-plugin.yml README.md
-git commit -m "chore: prepare v0.3.5 release"
+git commit -m "chore: prepare v0.3.6 release"
 git push origin main
 ```
 
@@ -387,7 +388,7 @@ The tag push runs `.github/workflows/publish-plugin.yml`, which tests and publis
 
 If you intentionally want to publish without using the tag-triggered workflow, run:
 ```bash
-./gradlew :gradle-plugin:publishPlugins -Pversion=0.3.3
+./gradlew :gradle-plugin:publishPlugins -Pversion=0.3.6
 ```
 Do this only after updating and committing the version. Pushing the matching tag afterward is safe: the workflow checks the Portal and skips an already-published version.
 

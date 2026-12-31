@@ -73,7 +73,7 @@ public abstract class PublishBlogTask extends DefaultTask {
 
     @Input
     @Optional
-    public abstract Property<Boolean> getSelectBlog();
+    public abstract Property<Boolean> getAllBlogs();
 
     @Option(option = "branch", description = "Target git branch for GitHub Pages publication (default: gh-pages)")
     public void setBranchOption(String branch) {
@@ -95,9 +95,14 @@ public abstract class PublishBlogTask extends DefaultTask {
         getDryRun().set(simulate);
     }
 
-    @Option(option = "select-blog", description = "Interactively publish only one generated blog while preserving existing published content.")
+    @Option(option = "select-blog", description = "Select one generated blog to publish (the default when multiple blogs exist).")
     public void setSelectBlogOption(boolean selectBlog) {
-        getSelectBlog().set(selectBlog);
+        getAllBlogs().set(!selectBlog);
+    }
+
+    @Option(option = "all-blogs", description = "Publish the complete generated site instead of selecting one blog.")
+    public void setAllBlogsOption(boolean allBlogs) {
+        getAllBlogs().set(allBlogs);
     }
 
     @TaskAction
@@ -122,7 +127,7 @@ public abstract class PublishBlogTask extends DefaultTask {
 
         String subpath = BlogSelection.detectVersionedSubpath(siteDir);
         BlogSelection.Entry selectedBlog = null;
-        if (getSelectBlog().getOrElse(false)) {
+        if (!getAllBlogs().getOrElse(false)) {
             List<BlogSelection.Entry> blogs = BlogSelection.readEntries(new File(siteDir, "blogs.json"));
             if (blogs.isEmpty()) {
                 throw new GradleException("[Blogify] No generated blog entries found in "

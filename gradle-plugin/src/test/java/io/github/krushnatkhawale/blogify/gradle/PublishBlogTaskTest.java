@@ -3,9 +3,12 @@ package io.github.krushnatkhawale.blogify.gradle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,6 +19,23 @@ class PublishBlogTaskTest {
 
     @TempDir
     Path siteDir;
+
+    @Test
+    void oneBlogIsSelectedWithoutPrompting() throws IOException {
+        BlogSelection.Entry blog = new BlogSelection.Entry(
+                "alpha-guide", "Alpha Guide", "https://example.com/alpha-guide/");
+        List<String> messages = new ArrayList<>();
+
+        BlogSelection.Entry selected = BlogSelection.select(
+                List.of(blog),
+                true,
+                new ByteArrayInputStream(new byte[0]),
+                messages::add,
+                "publish");
+
+        assertEquals(blog, selected);
+        assertTrue(messages.isEmpty());
+    }
 
     @Test
     void versionedSubpathDoesNotTreatArticleDirectoryAsVersion() throws IOException {

@@ -172,9 +172,10 @@ public abstract class PreviewBlogTask extends DefaultTask {
             return null;
         }
 
+        boolean promptForSelection = getSelectBlog().getOrElse(false) || blogs.size() > 1;
         return BlogSelection.select(
                 blogs,
-                getSelectBlog().getOrElse(false),
+                promptForSelection,
                 System.in,
                 message -> getLogger().lifecycle(message),
                 "preview");

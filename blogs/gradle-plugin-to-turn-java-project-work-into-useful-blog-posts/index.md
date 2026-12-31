@@ -1,5 +1,5 @@
 ---
-title: "Java Project Blogging Without the Busywork"
+title: "Gradle plugin - To turn Java Project Work into Useful Blog Posts"
 slug: "java-project-blogging-time-cost-v2"
 author: "Krushnat Khawale"
 date: "2026-12-30"

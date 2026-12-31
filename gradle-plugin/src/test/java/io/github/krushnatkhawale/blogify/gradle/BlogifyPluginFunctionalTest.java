@@ -109,7 +109,7 @@ class BlogifyPluginFunctionalTest {
     }
 
     @Test
-    void testPreviewDefaultsToFirstBlogAndCanSelectNumberedBlog() throws IOException {
+    void testPreviewPromptsForMultipleBlogsAndSkipsPromptForOne() throws IOException {
         Path selectionProjectDir = testProjectDir.resolve("preview-selection-app");
         Files.createDirectories(selectionProjectDir);
         Files.writeString(selectionProjectDir.resolve("settings.gradle"),
@@ -149,12 +149,11 @@ class BlogifyPluginFunctionalTest {
                 .withProjectDir(selectionProjectDir.toFile())
                 .withPluginClasspath()
                 .withArguments("previewBlog", "--no-wait", "--port", "9193")
-                .build();
-        assertTrue(defaultPreview.getOutput().contains("Selected Blog:      Alpha Guide"));
-        assertTrue(defaultPreview.getOutput().contains("Blogify Plugin Version: development"));
-        assertTrue(defaultPreview.getOutput().contains(
-                "http://localhost:9193/preview-selection-blog/1.0.0/alpha-guide/"),
-                defaultPreview.getOutput());
+                .buildAndFail();
+        assertTrue(defaultPreview.getOutput().contains("Select a blog to preview:"));
+        assertTrue(defaultPreview.getOutput().contains("1. Alpha Guide"));
+        assertTrue(defaultPreview.getOutput().contains("2. Beta Guide"));
+        assertTrue(defaultPreview.getOutput().contains("No selection received from the console."));
 
         BuildResult promptPreview = GradleRunner.create()
                 .withProjectDir(selectionProjectDir.toFile())
@@ -165,15 +164,56 @@ class BlogifyPluginFunctionalTest {
         assertTrue(promptPreview.getOutput().contains("2. Beta Guide"));
         assertTrue(promptPreview.getOutput().contains("No selection received from the console."));
 
+        Path singleProjectDir = testProjectDir.resolve("preview-single-app");
+        Files.createDirectories(singleProjectDir.resolve("blogs/alpha"));
+        Files.writeString(singleProjectDir.resolve("settings.gradle"),
+                "rootProject.name = 'preview-single-app'");
+        Files.writeString(singleProjectDir.resolve("build.gradle"), """
+                plugins {
+                    id 'java'
+                    id 'io.github.krushnatkhawale.blogify'
+                }
+
+                version = '1.0.0'
+                blogify {
+                    siteTitle = 'Preview Selection Blog'
+                }
+                """);
+        Files.writeString(singleProjectDir.resolve("blogs/alpha/index.md"), """
+                ---
+                title: "Alpha Guide"
+                slug: "alpha-guide"
+                ---
+                Alpha guide content.
+                """);
+
+        BuildResult singlePreview = GradleRunner.create()
+                .withProjectDir(singleProjectDir.toFile())
+                .withPluginClasspath()
+                .withArguments("previewBlog", "--no-wait", "--port", "9195")
+                .build();
+        assertTrue(singlePreview.getOutput().contains("Selected Blog:      Alpha Guide"));
+        assertTrue(singlePreview.getOutput().contains(
+                "http://localhost:9195/preview-selection-blog/1.0.0/"),
+                singlePreview.getOutput());
+        assertFalse(singlePreview.getOutput().contains("Select a blog to preview:"));
+
         BuildResult promptPublish = GradleRunner.create()
                 .withProjectDir(selectionProjectDir.toFile())
                 .withPluginClasspath()
-                .withArguments("publishBlog", "--select-blog")
+                .withArguments("publishBlog")
                 .buildAndFail();
         assertTrue(promptPublish.getOutput().contains("Select a blog to publish:"));
         assertTrue(promptPublish.getOutput().contains("1. Alpha Guide"));
         assertTrue(promptPublish.getOutput().contains("2. Beta Guide"));
         assertTrue(promptPublish.getOutput().contains("No selection received from the console."));
+
+        BuildResult fullPublish = GradleRunner.create()
+                .withProjectDir(selectionProjectDir.toFile())
+                .withPluginClasspath()
+                .withArguments("publishBlog", "--all-blogs")
+                .buildAndFail();
+        assertFalse(fullPublish.getOutput().contains("Select a blog to publish:"));
 
         StringBuilder promptOutput = new StringBuilder();
         int selectedIndex = PreviewBlogTask.readSelection(

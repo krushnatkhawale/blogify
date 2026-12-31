@@ -76,7 +76,7 @@ final class BlogSelection {
         if (entries.isEmpty()) {
             return null;
         }
-        if (!interactive) {
+        if (!interactive || entries.size() == 1) {
             return entries.get(0);
         }
 
