@@ -84,7 +84,7 @@
     },
     {
         "id": "java-project-blogging-time-cost-v2",
-        "title": "Turn Java Project Work into Useful Blog Posts with Less Busywork",
+        "title": "Gradle plugin - To turn Java Project Work into Useful Blog Posts",
         "description": "See why project blogging feels like extra work for Java developers, what Blogify can automate, and where developer review must stay in the loop.",
         "date": "2026-12-30",
         "category": "Java Development",
